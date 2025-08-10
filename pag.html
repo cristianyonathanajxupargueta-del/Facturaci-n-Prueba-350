@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Facturas y Gastos</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        .section h2 {
+            margin-top: 0;
+            color: #3498db;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .summary {
+            background-color: #e8f4fc;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+        }
+        .tab {
+            padding: 10px 20px;
+            background-color: #ddd;
+            cursor: pointer;
+            border-radius: 5px 5px 0 0;
+            margin-right: 5px;
+        }
+        .tab.active {
+            background-color: #3498db;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .export-buttons {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .custom-category {
+            display: none;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sistema de Gestión de Facturas y Gastos</h1>
+        
+        <div class="tabs">
+            <div class="tab active" onclick="openTab('registro')">Registro</div>
+            <div class="tab" onclick="openTab('visualizacion')">Visualización</div>
+            <div class="tab" onclick="openTab('clasificacion')">Clasificación</div>
+        </div>
+        
+        <div id="registro" class="tab-content active">
+            <div class="section">
+                <h2>Registro de Facturas</h2>
+                <div class="form-group">
+                    <label for="factura-numero">Número de Factura:</label>
+                    <input type="text" id="factura-numero" required>
+                </div>
+                <div class="form-group">
+                    <label for="factura-fecha">Fecha:</label>
+                    <input type="date" id="factura-fecha" required>
+                </div>
+                <div class="form-group">
+                    <label for="factura-proveedor">Proveedor:</label>
+                    <input type="text" id="factura-proveedor" required>
+                </div>
+                <div class="form-group">
+                    <label for="factura-monto">Monto Total:</label>
+                    <input type="number" id="factura-monto" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="factura-descripcion">Descripción:</label>
+                    <input type="text" id="factura-descripcion">
+                </div>
+                <button onclick="registrarFactura()">Registrar Factura</button>
+            </div>
+            
+            <div class="section">
+                <h2>Registro de Gastos</h2>
+                <div class="form-group">
+                    <label for="gasto-factura">Factura Asociada:</label>
+                    <select id="gasto-factura" required>
+                        <option value="">Seleccione una factura</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="gasto-categoria">Categoría:</label>
+                    <select id="gasto-categoria" required onchange="mostrarCampoOtros()">
+                        <option value="">Seleccione una categoría</option>
+                        <option value="Viáticos">Viáticos</option>
+                        <option value="Servicios">Servicios</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Trabajo de campo">Trabajo de campo</option>
+                        <option value="Trabajo de oficina">Trabajo de oficina</option>
+                        <option value="Otros">Otros</option>
+                    </select>
+                    <input type="text" id="gasto-categoria-otros" class="custom-category" placeholder="Especifique la categoría">
+                </div>
+                <div class="form-group">
+                    <label for="gasto-monto">Monto:</label>
+                    <input type="number" id="gasto-monto" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="gasto-descripcion">Descripción:</label>
+                    <input type="text" id="gasto-descripcion">
+                </div>
+                <div class="form-group">
+                    <label for="gasto-fecha">Fecha del gasto:</label>
+                    <input type="date" id="gasto-fecha" required>
+                </div>
+                <button onclick="registrarGasto()">Registrar Gasto</button>
+            </div>
+        </div>
+        
+        <div id="visualizacion" class="tab-content">
+            <div class="section">
+                <h2>Facturas Registradas</h2>
+                <table id="tabla-facturas">
+                    <thead>
+                        <tr>
+                            <th>Número</th>
+                            <th>Fecha</th>
+                            <th>Proveedor</th>
+                            <th>Monto</th>
+                            <th>Descripción</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            
+            <div class="section">
+                <h2>Gastos Registrados</h2>
+                <table id="tabla-gastos">
+                    <thead>
+                        <tr>
+                            <th>Factura</th>
+                            <th>Categoría</th>
+                            <th>Monto</th>
+                            <th>Descripción</th>
+                            <th>Fecha Gasto</th>
+                            <th>Fecha Registro</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            
+            <div class="export-buttons">
+                <button onclick="exportarExcel()">Exportar a Excel</button>
+                <button onclick="exportarPDF()">Exportar a PDF</button>
+            </div>
+        </div>
+        
+        <div id="clasificacion" class="tab-content">
+            <div class="section">
+                <h2>Clasificación de Gastos por Categoría</h2>
+                <table id="tabla-clasificacion">
+                    <thead>
+                        <tr>
+                            <th>Categoría</th>
+                            <th>Total Gastado</th>
+                            <th>Porcentaje</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+                
+                <div class="summary">
+                    <h3>Resumen Total</h3>
+                    <p id="total-gastos"></p>
+                    <p id="total-facturas"></p>
+                    <canvas id="grafico-gastos" width="400" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Variables globales
+        let facturas = JSON.parse(localStorage.getItem('facturas')) || [];
+        let gastos = JSON.parse(localStorage.getItem('gastos')) || [];
+        let chart = null;
+        
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            actualizarSelectFacturas();
+            actualizarTablas();
+        });
+        
+        // Funciones de pestañas
+        function openTab(tabName) {
+            const tabs = document.querySelectorAll('.tab-content');
+            tabs.forEach(tab => tab.classList.remove('active'));
+            
+            const tabButtons = document.querySelectorAll('.tab');
+            tabButtons.forEach(button => button.classList.remove('active'));
+            
+            document.getElementById(tabName).classList.add('active');
+            document.querySelector(`.tab[onclick="openTab('${tabName}')"]`).classList.add('active');
+            
+            if (tabName === 'clasificacion') {
+                actualizarGrafico();
+            }
+        }
+        
+        // Mostrar campo "Otros" cuando se seleccione esa opción
+        function mostrarCampoOtros() {
+            const categoria = document.getElementById('gasto-categoria').value;
+            const otrosInput = document.getElementById('gasto-categoria-otros');
+            
+            if (categoria === 'Otros') {
+                otrosInput.style.display = 'block';
+                otrosInput.required = true;
+            } else {
+                otrosInput.style.display = 'none';
+                otrosInput.required = false;
+                otrosInput.value = '';
+            }
+        }
+        
+        // Funciones de registro
+        function registrarFactura() {
+            const numero = document.getElementById('factura-numero').value;
+            const fecha = document.getElementById('factura-fecha').value;
+            const proveedor = document.getElementById('factura-proveedor').value;
+            const monto = parseFloat(document.getElementById('factura-monto').value);
+            const descripcion = document.getElementById('factura-descripcion').value;
+            
+            if (!numero || !fecha || !proveedor || isNaN(monto)) {
+                alert('Por favor complete todos los campos obligatorios');
+                return;
+            }
+            
+            // Verificar si el número de factura ya existe
+            if (facturas.some(f => f.numero === numero)) {
+                alert('Ya existe una factura con este número');
+                return;
+            }
+            
+            const factura = {
+                numero,
+                fecha,
+                proveedor,
+                monto,
+                descripcion,
+                fechaRegistro: new Date().toLocaleString()
+            };
+            
+            facturas.push(factura);
+            localStorage.setItem('facturas', JSON.stringify(facturas));
+            
+            // Limpiar formulario
+            document.getElementById('factura-numero').value = '';
+            document.getElementById('factura-fecha').value = '';
+            document.getElementById('factura-proveedor').value = '';
+            document.getElementById('factura-monto').value = '';
+            document.getElementById('factura-descripcion').value = '';
+            
+            actualizarSelectFacturas();
+            actualizarTablas();
+            
+            alert('Factura registrada exitosamente!');
+        }
+        
+        function registrarGasto() {
+            const facturaNumero = document.getElementById('gasto-factura').value;
+            let categoria = document.getElementById('gasto-categoria').value;
+            const monto = parseFloat(document.getElementById('gasto-monto').value);
+            const descripcion = document.getElementById('gasto-descripcion').value;
+            const fechaGasto = document.getElementById('gasto-fecha').value;
+            
+            if (!facturaNumero || !categoria || isNaN(monto) || !fechaGasto) {
+                alert('Por favor complete todos los campos obligatorios');
+                return;
+            }
+            
+            // Si la categoría es "Otros", usar el valor del campo de texto
+            if (categoria === 'Otros') {
+                categoria = document.getElementById('gasto-categoria-otros').value;
+                if (!categoria) {
+                    alert('Por favor especifique la categoría');
+                    return;
+                }
+            }
+            
+            const gasto = {
+                facturaNumero,
+                categoria,
+                monto,
+                descripcion,
+                fechaGasto,
+                fechaRegistro: new Date().toLocaleString()
+            };
+            
+            gastos.push(gasto);
+            localStorage.setItem('gastos', JSON.stringify(gastos));
+            
+            // Limpiar formulario
+            document.getElementById('gasto-monto').value = '';
+            document.getElementById('gasto-descripcion').value = '';
+            document.getElementById('gasto-fecha').value = '';
+            document.getElementById('gasto-categoria').selectedIndex = 0;
+            document.getElementById('gasto-categoria-otros').value = '';
+            document.getElementById('gasto-categoria-otros').style.display = 'none';
+            
+            actualizarTablas();
+            
+            alert('Gasto registrado exitosamente!');
+        }
+        
+        function actualizarSelectFacturas() {
+            const select = document.getElementById('gasto-factura');
+            select.innerHTML = '<option value="">Seleccione una factura</option>';
+            
+            facturas.forEach(factura => {
+                const option = document.createElement('option');
+                option.value = factura.numero;
+                option.textContent = `${factura.numero} - ${factura.proveedor} - $${factura.monto.toFixed(2)}`;
+                select.appendChild(option);
+            });
+        }
+        
+        // Funciones de visualización
+        function actualizarTablas() {
+            actualizarTablaFacturas();
+            actualizarTablaGastos();
+            actualizarClasificacion();
+        }
+        
+        function actualizarTablaFacturas() {
+            const tbody = document.querySelector('#tabla-facturas tbody');
+            tbody.innerHTML = '';
+            
+            // Ordenar facturas por fecha (más recientes primero)
+            const facturasOrdenadas = [...facturas].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+            
+            facturasOrdenadas.forEach(factura => {
+                const tr = document.createElement('tr');
+                
+                tr.innerHTML = `
+                    <td>${factura.numero}</td>
+                    <td>${factura.fecha}</td>
+                    <td>${factura.proveedor}</td>
+                    <td>$${factura.monto.toFixed(2)}</td>
+                    <td>${factura.descripcion || ''}</td>
+                `;
+                
+                tbody.appendChild(tr);
+            });
+        }
+        
+        function actualizarTablaGastos() {
+            const tbody = document.querySelector('#tabla-gastos tbody');
+            tbody.innerHTML = '';
+            
+            // Ordenar gastos por fecha (más recientes primero)
+            const gastosOrdenados = [...gastos].sort((a, b) => new Date(b.fechaGasto) - new Date(a.fechaGasto));
+            
+            gastosOrdenados.forEach(gasto => {
+                const tr = document.createElement('tr');
+                
+                tr.innerHTML = `
+                    <td>${gasto.facturaNumero}</td>
+                    <td>${gasto.categoria}</td>
+                    <td>$${gasto.monto.toFixed(2)}</td>
+                    <td>${gasto.descripcion || ''}</td>
+                    <td>${gasto.fechaGasto}</td>
+                    <td>${gasto.fechaRegistro}</td>
+                `;
+                
+                tbody.appendChild(tr);
+            });
+        }
+        
+        function actualizarClasificacion() {
+            const tbody = document.querySelector('#tabla-clasificacion tbody');
+            tbody.innerHTML = '';
+            
+            const categorias = {};
+            let totalGastos = 0;
+            
+            gastos.forEach(gasto => {
+                if (!categorias[gasto.categoria]) {
+                    categorias[gasto.categoria] = 0;
+                }
+                categorias[gasto.categoria] += gasto.monto;
+                totalGastos += gasto.monto;
+            });
+            
+            // Ordenar categorías por monto (de mayor a menor)
+            const categoriasOrdenadas = Object.entries(categorias).sort((a, b) => b[1] - a[1]);
+            
+            categoriasOrdenadas.forEach(([categoria, monto]) => {
+                const tr = document.createElement('tr');
+                const porcentaje = (monto / totalGastos * 100).toFixed(2);
+                
+                tr.innerHTML = `
+                    <td>${categoria}</td>
+                    <td>$${monto.toFixed(2)}</td>
+                    <td>${porcentaje}%</td>
+                `;
+                
+                tbody.appendChild(tr);
+            });
+            
+            // Actualizar resumen
+            document.getElementById('total-gastos').textContent = `Total de gastos: $${totalGastos.toFixed(2)}`;
+            
+            const totalFacturas = facturas.reduce((sum, factura) => sum + factura.monto, 0);
+            document.getElementById('total-facturas').textContent = `Total de facturas: $${totalFacturas.toFixed(2)}`;
+            
+            // Actualizar gráfico
+            actualizarGrafico();
+        }
+        
+        function actualizarGrafico() {
+            const ctx = document.getElementById('grafico-gastos').getContext('2d');
+            
+            // Destruir gráfico anterior si existe
+            if (chart) {
+                chart.destroy();
+            }
+            
+            // Agrupar gastos por categoría
+            const categorias = {};
+            gastos.forEach(gasto => {
+                if (!categorias[gasto.categoria]) {
+                    categorias[gasto.categoria] = 0;
+                }
+                categorias[gasto.categoria] += gasto.monto;
+            });
+            
+            // Ordenar categorías por monto (de mayor a menor)
+            const categoriasOrdenadas = Object.entries(categorias).sort((a, b) => b[1] - a[1]);
+            
+            // Preparar datos para el gráfico
+            const labels = categoriasOrdenadas.map(([categoria]) => categoria);
+            const data = categoriasOrdenadas.map(([_, monto]) => monto);
+            
+            // Colores para el gráfico
+            const backgroundColors = [
+                'rgba(54, 162, 235, 0.7)',
+                'rgba(255, 99, 132, 0.7)',
+                'rgba(75, 192, 192, 0.7)',
+                'rgba(255, 159, 64, 0.7)',
+                'rgba(153, 102, 255, 0.7)',
+                'rgba(255, 205, 86, 0.7)',
+                'rgba(201, 203, 207, 0.7)'
+            ];
+            
+            // Crear gráfico
+            chart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: backgroundColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = Math.round((value / total) * 100);
+                                    return `${label}: $${value.toFixed(2)} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Funciones de exportación
+        function exportarExcel() {
+            // Crear libro de Excel
+            const wb = XLSX.utils.book_new();
+            
+            // Hoja de facturas
+            const facturasData = facturas.map(factura => ({
+                'Número': factura.numero,
+                'Fecha': factura.fecha,
+                'Proveedor': factura.proveedor,
+                'Monto': factura.monto,
+                'Descripción': factura.descripcion || '',
+                'Fecha Registro': factura.fechaRegistro
+            }));
+            
+            if (facturasData.length > 0) {
+                const facturasWS = XLSX.utils.json_to_sheet(facturasData);
+                XLSX.utils.book_append_sheet(wb, facturasWS, "Facturas");
+            }
+            
+            // Hoja de gastos
+            const gastosData = gastos.map(gasto => ({
+                'Factura': gasto.facturaNumero,
+                'Categoría': gasto.categoria,
+                'Monto': gasto.monto,
+                'Descripción': gasto.descripcion || '',
+                'Fecha Gasto': gasto.fechaGasto,
+                'Fecha Registro': gasto.fechaRegistro
+            }));
+            
+            if (gastosData.length > 0) {
+                const gastosWS = XLSX.utils.json_to_sheet(gastosData);
+                XLSX.utils.book_append_sheet(wb, gastosWS, "Gastos");
+            }
+            
+            // Hoja de clasificación
+            const categorias = {};
+            gastos.forEach(gasto => {
+                if (!categorias[gasto.categoria]) {
+                    categorias[gasto.categoria] = 0;
+                }
+                categorias[gasto.categoria] += gasto.monto;
+            });
+            
+            const totalGastos = gastos.reduce((sum, g) => sum + g.monto, 0);
+            const clasificacionData = Object.keys(categorias).map(categoria => ({
+                'Categoría': categoria,
+                'Total Gastado': categorias[categoria],
+                'Porcentaje': (categorias[categoria] / totalGastos * 100).toFixed(2) + '%'
+            }));
+            
+            if (clasificacionData.length > 0) {
+                const clasificacionWS = XLSX.utils.json_to_sheet(clasificacionData);
+                XLSX.utils.book_append_sheet(wb, clasificacionWS, "Clasificación");
+            }
+            
+            // Exportar
+            XLSX.writeFile(wb, 'reporte_facturas_gastos.xlsx');
+        }
+        
+        function exportarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            // Título
+            doc.setFontSize(18);
+            doc.text('Reporte de Facturas y Gastos', 105, 15, { align: 'center' });
+            doc.setFontSize(12);
+            
+            let y = 30;
+            
+            // Sección de facturas
+            if (facturas.length > 0) {
+                doc.setFontSize(14);
+                doc.text('Facturas Registradas', 14, y);
+                doc.setFontSize(10);
+                y += 10;
+                
+                // Encabezados
+                doc.text('Número', 14, y);
+                doc.text('Fecha', 40, y);
+                doc.text('Proveedor', 70, y);
+                doc.text('Monto', 120, y);
+                doc.text('Descripción', 150, y);
+                y += 7;
+                doc.line(14, y, 200, y);
+                y += 5;
+                
+                // Ordenar facturas por fecha (más recientes primero)
+                const facturasOrdenadas = [...facturas].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+                
+                // Datos
+                facturasOrdenadas.forEach(factura => {
+                    doc.text(factura.numero, 14, y);
+                    doc.text(factura.fecha, 40, y);
+                    doc.text(factura.proveedor, 70, y);
+                    doc.text(`$${factura.monto.toFixed(2)}`, 120, y);
+                    doc.text(factura.descripcion || '', 150, y);
+                    y += 7;
+                    
+                    if (y > 270) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                });
+                
+                y += 10;
+            }
+            
+            // Sección de gastos
+            if (gastos.length > 0) {
+                doc.setFontSize(14);
+                doc.text('Gastos Registrados', 14, y);
+                doc.setFontSize(10);
+                y += 10;
+                
+                // Encabezados
+                doc.text('Factura', 14, y);
+                doc.text('Categoría', 40, y);
+                doc.text('Monto', 80, y);
+                doc.text('Descripción', 110, y);
+                doc.text('Fecha Gasto', 160, y);
+                y += 7;
+                doc.line(14, y, 200, y);
+                y += 5;
+                
+                // Ordenar gastos por fecha (más recientes primero)
+                const gastosOrdenados = [...gastos].sort((a, b) => new Date(b.fechaGasto) - new Date(a.fechaGasto));
+                
+                // Datos
+                gastosOrdenados.forEach(gasto => {
+                    doc.text(gasto.facturaNumero, 14, y);
+                    doc.text(gasto.categoria, 40, y);
+                    doc.text(`$${gasto.monto.toFixed(2)}`, 80, y);
+                    doc.text(gasto.descripcion || '', 110, y);
+                    doc.text(gasto.fechaGasto, 160, y);
+                    y += 7;
+                    
+                    if (y > 270) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                });
+                
+                y += 10;
+            }
+            
+            // Sección de clasificación
+            if (gastos.length > 0) {
+                doc.setFontSize(14);
+                doc.text('Clasificación de Gastos', 14, y);
+                doc.setFontSize(10);
+                y += 10;
+                
+                const categorias = {};
+                let totalGastos = 0;
+                
+                gastos.forEach(gasto => {
+                    if (!categorias[gasto.categoria]) {
+                        categorias[gasto.categoria] = 0;
+                    }
+                    categorias[gasto.categoria] += gasto.monto;
+                    totalGastos += gasto.monto;
+                });
+                
+                // Ordenar categorías por monto (de mayor a menor)
+                const categoriasOrdenadas = Object.entries(categorias).sort((a, b) => b[1] - a[1]);
+                
+                // Encabezados
+                doc.text('Categoría', 14, y);
+                doc.text('Total Gastado', 70, y);
+                doc.text('Porcentaje', 120, y);
+                y += 7;
+                doc.line(14, y, 200, y);
+                y += 5;
+                
+                // Datos
+                categoriasOrdenadas.forEach(([categoria, monto]) => {
+                    const porcentaje = (monto / totalGastos * 100).toFixed(2);
+                    
+                    doc.text(categoria, 14, y);
+                    doc.text(`$${monto.toFixed(2)}`, 70, y);
+                    doc.text(`${porcentaje}%`, 120, y);
+                    y += 7;
+                    
+                    if (y > 270) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                });
+                
+                // Resumen
+                y += 10;
+                doc.setFontSize(12);
+                doc.text(`Total de gastos: $${totalGastos.toFixed(2)}`, 14, y);
+                y += 7;
+                
+                const totalFacturas = facturas.reduce((sum, factura) => sum + factura.monto, 0);
+                doc.text(`Total de facturas: $${totalFacturas.toFixed(2)}`, 14, y);
+            }
+            
+            // Guardar PDF
+            doc.save('reporte_facturas_gastos.pdf');
+        }
+    </script>
+</body>
+</html>
